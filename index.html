@@ -16,9 +16,9 @@
     --panel: rgba(14,16,22,.72); --panel-solid: #0a0b0e; --chip: #14171d; --border: #242a34; --border-lit: #3a4250;
     --text: #eaeef4; --muted: #8b93a0;
     --silver: linear-gradient(180deg, #ffffff 0%, #d3dae4 40%, #99a2af 75%, #cad1dc 100%);
-    --silver-solid: #cdd4df; --accent: #7fd0ff; --accent-dim: rgba(127,208,255,.6); --up: #37f5a3; --down: #ff5c7a;
+    --silver-solid: #cdd4df; --accent: #7fd0ff; --accent-rgb: 127,208,255; --accent-dim: rgba(127,208,255,.6); --up: #37f5a3; --down: #ff5c7a;
     --shadow: 0 1px 0 rgba(255,255,255,.05) inset, 0 22px 48px rgba(0,0,0,.7);
-    --ring: 0 0 0 1px rgba(127,208,255,.28), 0 0 30px rgba(127,208,255,.14);
+    --ring: 0 0 0 1px rgba(var(--accent-rgb),.3), 0 0 30px rgba(var(--accent-rgb),.16);
     --grid: rgba(130,160,200,.06);
   }
   /* ===== Onyx — charcoal ===== */
@@ -27,9 +27,9 @@
     --panel: rgba(22,25,31,.72); --panel-solid: #121419; --chip: #1a1d23; --border: #2a2e37; --border-lit: #3d434f;
     --text: #e9edf3; --muted: #9aa3af;
     --silver: linear-gradient(180deg, #ffffff 0%, #cfd6e0 40%, #97a0ad 75%, #c6cdd8 100%);
-    --silver-solid: #c8d0dc; --accent: #7fd0ff; --accent-dim: rgba(127,208,255,.55); --up: #37f5a3; --down: #ff5c7a;
+    --silver-solid: #c8d0dc; --accent: #7fd0ff; --accent-rgb: 127,208,255; --accent-dim: rgba(127,208,255,.55); --up: #37f5a3; --down: #ff5c7a;
     --shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 20px 45px rgba(0,0,0,.55);
-    --ring: 0 0 0 1px rgba(127,208,255,.24), 0 0 26px rgba(127,208,255,.12);
+    --ring: 0 0 0 1px rgba(var(--accent-rgb),.26), 0 0 26px rgba(var(--accent-rgb),.13);
     --grid: rgba(130,160,200,.06);
   }
   /* ===== Silver — light ===== */
@@ -38,9 +38,9 @@
     --panel: rgba(255,255,255,.82); --panel-solid: #f6f8fb; --chip: #e6e9ef; --border: #cdd3dc; --border-lit: #aab2bf;
     --text: #14181f; --muted: #5c6572;
     --silver: linear-gradient(180deg, #6b7280 0%, #2c313a 60%, #565d68 100%);
-    --silver-solid: #3a4049; --accent: #2b6fb0; --accent-dim: rgba(43,111,176,.5); --up: #12a150; --down: #e5484d;
+    --silver-solid: #3a4049; --accent: #2b6fb0; --accent-rgb: 43,111,176; --accent-dim: rgba(43,111,176,.5); --up: #12a150; --down: #e5484d;
     --shadow: 0 1px 2px rgba(16,21,28,.06), 0 12px 30px rgba(16,21,28,.10);
-    --ring: 0 0 0 1px rgba(43,111,176,.25), 0 0 20px rgba(43,111,176,.12);
+    --ring: 0 0 0 1px rgba(var(--accent-rgb),.25), 0 0 20px rgba(var(--accent-rgb),.12);
     --grid: rgba(90,110,140,.08);
   }
 
@@ -67,7 +67,18 @@
 
   header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
   h1 { font-family: var(--mono); font-size: 21px; margin: 0; letter-spacing: .04em; font-weight: 800;
-    background: var(--silver); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 12px rgba(127,208,255,.25)); }
+    background: var(--silver); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 12px rgba(var(--accent-rgb),.28)); }
+  .clock { font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+  .hudframe { position: fixed; inset: 9px; pointer-events: none; z-index: 5; }
+  .hudframe span { position: absolute; width: 22px; height: 22px; opacity: .3; }
+  .hudframe span:nth-child(1) { top:0; left:0; border-top:2px solid var(--accent); border-left:2px solid var(--accent); }
+  .hudframe span:nth-child(2) { top:0; right:0; border-top:2px solid var(--accent); border-right:2px solid var(--accent); }
+  .hudframe span:nth-child(3) { bottom:0; left:0; border-bottom:2px solid var(--accent); border-left:2px solid var(--accent); }
+  .hudframe span:nth-child(4) { bottom:0; right:0; border-bottom:2px solid var(--accent); border-right:2px solid var(--accent); }
+  .rankb { font-family: var(--mono); font-size: 10px; color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; margin-left: 6px; }
+  .swatches { display: flex; gap: 10px; }
+  .sw { width: 28px; height: 28px; border-radius: 8px; background: var(--sc); border: 2px solid transparent; cursor: pointer; box-shadow: 0 0 12px var(--sc); padding: 0; }
+  .sw.on { border-color: #fff; }
   .sub { color: var(--muted); font-size: 13px; letter-spacing: .02em; }
   .spacer { flex: 1 1 auto; }
   .status { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-family: var(--mono);
@@ -96,7 +107,7 @@
   input, select, button { font: inherit; color: var(--text); background: var(--panel); backdrop-filter: blur(8px); border: 1px solid var(--border); padding: 8px 12px; border-radius: 10px; transition: .15s; }
   .toolbar input { min-width: 160px; flex: 1 1 180px; max-width: 300px; }
   input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: var(--ring); }
-  button { cursor: pointer; } button:hover { border-color: var(--border-lit); box-shadow: 0 0 16px rgba(127,208,255,.12); } button:active { transform: translateY(1px); }
+  button { cursor: pointer; } button:hover { border-color: var(--border-lit); box-shadow: 0 0 16px rgba(var(--accent-rgb),.14); } button:active { transform: translateY(1px); }
   button.active { border-color: var(--accent); box-shadow: var(--ring); }
   .primary { background: linear-gradient(180deg, #eaf4ff, #a9cdea) !important; color: #06121e !important; border: none !important; font-weight: 700; }
 
@@ -124,7 +135,7 @@
   @keyframes fd { 0%{box-shadow: var(--shadow), 0 0 0 1px var(--down), 0 0 24px rgba(255,92,122,.4);} 100%{box-shadow: var(--shadow);} }
 
   #tip { position: fixed; pointer-events: none; z-index: 60; background: #05070c; color: #e9edf3; border:1px solid var(--accent); font-family: var(--mono);
-    font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; opacity: 0; transition: opacity .1s; white-space: nowrap; box-shadow: 0 0 16px rgba(127,208,255,.25); }
+    font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px; opacity: 0; transition: opacity .1s; white-space: nowrap; box-shadow: 0 0 16px rgba(var(--accent-rgb),.28); }
 
   .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.72); backdrop-filter: blur(4px); z-index: 40; display: none; align-items: center; justify-content: center; padding: 20px; }
   .overlay.show { display: flex; }
@@ -201,11 +212,13 @@
 </head>
 <body>
   <canvas id="bg"></canvas>
+  <div class="hudframe"><span></span><span></span><span></span><span></span></div>
   <div id="boot"><div class="bootbar"></div><div class="boottxt">◈ INITIALIZING MARKET.SYS…</div></div>
 
   <header>
     <div><h1>◈ MARKET.SYS</h1><div class="sub">Real-time crypto terminal · obsidian edition</div></div>
     <div class="spacer"></div>
+    <span class="status clock" id="clock">--:--:-- UTC</span>
     <span class="status"><span id="dot" class="dot"></span><span id="statusText">Booting…</span></span>
     <button id="pfBtn" title="Portfolio (P)">💼 Portfolio</button>
     <button id="cmpBtn" title="Compare coins (C)">⚖ Compare</button>
@@ -258,11 +271,13 @@
   const THEMES = ["obsidian","onyx","silver"];
   const THEME_LABEL = { obsidian:"⬛ Obsidian", onyx:"🌑 Onyx", silver:"⚪ Silver" };
   const PIE = ["#7fd0ff","#b6a7ff","#8ff0c8","#ffd27f","#ff9ec4","#a7c3ff","#e8edf3","#9aa3af","#6bd6c0","#d7a3ff"];
+  const ACCENTS = { cyan:["#7fd0ff","127,208,255"], mint:["#37f5a3","55,245,163"], magenta:["#ff5cf0","255,92,240"], amber:["#ffb454","255,180,84"], silver:["#cdd4df","205,212,223"] };
+  let _accentRGB = "127,208,255";
   const $ = (id) => document.getElementById(id);
   const grid = $("grid"), dot = $("dot"), statusText = $("statusText"), banner = $("banner"), tip = $("tip");
 
   const load_ = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
-  const prefs = Object.assign({ currency:"usd", count:"12", sort:"market_cap", theme:"obsidian", watchOnly:false, sound:true, refresh:"60", pulse:true, ohlcDays:"7", view:"grid", apiKey:"" }, load_("dash.prefs", {}));
+  const prefs = Object.assign({ currency:"usd", count:"12", sort:"market_cap", theme:"obsidian", watchOnly:false, sound:true, refresh:"60", pulse:true, ohlcDays:"7", view:"grid", apiKey:"", accent:"cyan" }, load_("dash.prefs", {}));
   if (!THEMES.includes(prefs.theme)) prefs.theme = "obsidian";
   let watch = new Set(load_("dash.watch", []));
   let holdings = load_("dash.holdings", {});
@@ -287,6 +302,8 @@
   const col = (v) => v>=0 ? "var(--up)" : "var(--down)";
 
   function applyTheme() { document.documentElement.setAttribute("data-theme", prefs.theme); $("themeBtn").textContent = THEME_LABEL[prefs.theme]; }
+  function applyAccent() { const a=ACCENTS[prefs.accent]||ACCENTS.cyan; const r=document.documentElement.style;
+    r.setProperty("--accent",a[0]); r.setProperty("--accent-rgb",a[1]); r.setProperty("--accent-dim",`rgba(${a[1]},.6)`); _accentRGB=a[1]; }
   function beep() { if (!prefs.sound) return; try { audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
     const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type="sine"; o.frequency.value=880; o.connect(g); g.connect(audioCtx.destination);
     g.gain.setValueAtTime(0.001, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+0.4);
@@ -294,7 +311,7 @@
   function toggleFs() { try { if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); } catch {} }
   function initParticles() {
     const cv=$("bg"); if (!cv) return; const ctx=cv.getContext("2d"); let w,h,nodes=[];
-    const rgb=()=>prefs.theme==="silver"?"90,100,115":"127,208,255";
+    const rgb=()=>_accentRGB;
     function resize(){ w=cv.width=innerWidth; h=cv.height=innerHeight; const target=Math.min(90, Math.round(w*h/22000)); nodes=[];
       for (let i=0;i<target;i++) nodes.push({ x:Math.random()*w, y:Math.random()*h, vx:(Math.random()-.5)*0.25, vy:(Math.random()-.5)*0.25 }); }
     function frame(){ requestAnimationFrame(frame); if (document.hidden||!w) return; ctx.clearRect(0,0,w,h); const c=rgb();
@@ -345,6 +362,7 @@
     if (prev!=null && c.current_price!==prev) { el.classList.remove("flash-up","flash-down"); void el.offsetWidth; el.classList.add(c.current_price>prev?"flash-up":"flash-down"); }
     if (prev!=null && prev>0 && prefs.pulse) { const mv=(c.current_price-prev)/prev*100; if (Math.abs(mv)>=1.5) pulseAlert(c, mv); }
     shown[c.id]=c.current_price; r.star.classList.toggle("on", watch.has(c.id));
+    r.symEl.innerHTML = `${c.symbol.toUpperCase()}<span class="rankb">#${c.market_cap_rank}</span>`;
     const h = holdings[c.id];
     if (h && h.amt) { let s = `◆ ${h.amt} ${c.symbol.toUpperCase()} · ${fmtPrice(h.amt*c.current_price)}`;
       if (h.cost>0) { const p=(c.current_price-h.cost)*h.amt, pp=(c.current_price-h.cost)/h.cost*100; s += ` · <span style="color:${col(p)}">${fmtSigned(p)} (${pp>=0?"+":""}${pp.toFixed(1)}%)</span>`; }
@@ -474,6 +492,8 @@
   function renderSettings() {
     const cnt={ holdings:Object.keys(holdings).length, alerts:Object.values(alerts).reduce((s,a)=>s+a.length,0), watch:watch.size, history:pfHistory.length };
     $("modal").innerHTML=`<div class="mtop"><div><h2>⚙ Settings</h2><div class="rank">MARKET.SYS configuration</div></div><button class="close" id="mclose">✕</button></div>
+      <div class="msec"><h3>Accent colour</h3>
+        <div class="swatches" id="swatches">${Object.keys(ACCENTS).map((k)=>`<button class="sw ${prefs.accent===k?"on":""}" data-a="${k}" style="--sc:${ACCENTS[k][0]}" title="${k}"></button>`).join("")}</div></div>
       <div class="msec"><h3>CoinGecko API key (optional)</h3>
         <div class="sub" style="color:var(--muted);margin-bottom:8px">Add a free <b>Demo</b> key to raise rate limits and stop "rate limited" pauses. Get one at coingecko.com → Developer Dashboard. Stored only on this device.</div>
         <div class="frow"><input id="apiKey" type="text" placeholder="CG-xxxx (blank = public API)" value="${prefs.apiKey||""}"/><button class="primary" id="apiSave">Save</button></div>
@@ -482,6 +502,7 @@
         <div class="sub" style="color:var(--muted);margin-bottom:8px">${cnt.holdings} holdings · ${cnt.alerts} alerts · ${cnt.watch} watchlisted · ${cnt.history} history points.</div>
         <div class="frow"><button id="expBtn">⬇ Export all data</button><button id="impBtn">⬆ Import data</button><button id="resetBtn">Reset everything</button></div></div>`;
     $("mclose").onclick=closeModal;
+    $("swatches").querySelectorAll(".sw").forEach((b)=>b.onclick=()=>{ prefs.accent=b.dataset.a; savePrefs(); applyAccent(); renderSettings(); });
     $("apiSave").onclick=()=>{ prefs.apiKey=$("apiKey").value.trim(); savePrefs(); $("apiMsg").textContent=prefs.apiKey?"Saved — using your Demo key.":"Cleared — using public API."; failures=0; loadData(); };
     $("expBtn").onclick=exportAll; $("impBtn").onclick=importAll;
     $("resetBtn").onclick=()=>{ if (confirm("Erase all saved data (holdings, alerts, watchlist, history, settings)?")) { ["dash.prefs","dash.watch","dash.holdings","dash.alerts","dash.pfHistory"].forEach((k)=>localStorage.removeItem(k)); location.reload(); } };
@@ -740,7 +761,8 @@
     finally { schedule(); }
   }
   function schedule() { clearTimeout(timer); const base=(+prefs.refresh||60)*1000; const delay=base+(failures>0?Math.min(failures,4)*30000:0); nextAt=Date.now()+delay; timer=setTimeout(loadData,delay); }
-  setInterval(()=>{ $("countdown").textContent=paused?"paused":Math.max(0,Math.round((nextAt-Date.now())/1000)); }, 1000);
+  setInterval(()=>{ $("countdown").textContent=paused?"paused":Math.max(0,Math.round((nextAt-Date.now())/1000));
+    $("clock").textContent=new Date().toISOString().slice(11,19)+" UTC"; }, 1000);
 
   function initControls() {
     $("search").oninput=(e)=>{ search=e.target.value.trim(); render(); };
@@ -787,7 +809,7 @@
     document.addEventListener("visibilitychange",()=>{ if (!document.hidden && !paused && Date.now()>nextAt){ failures=0; loadData(); } });
   }
 
-  applyTheme(); initParticles(); initControls(); setView(); render(); loadData();
+  applyTheme(); applyAccent(); initParticles(); initControls(); setView(); render(); loadData();
   setTimeout(()=>{ const b=$("boot"); if (b){ b.classList.add("hide"); setTimeout(()=>b.remove(),600); } }, 3000);
 })();
 </script>
