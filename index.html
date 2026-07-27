@@ -47,6 +47,10 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; }
   #bg { position: fixed; inset: 0; z-index: -3; pointer-events: none; }
+  .scanbeam { position: fixed; top: 0; left: 0; width: 100%; height: 2px; z-index: 6; pointer-events: none; overflow: hidden; }
+  .scanbeam::before { content:""; position: absolute; top: 0; left: 0; height: 100%; width: 30%; background: linear-gradient(90deg, transparent, var(--accent), transparent); box-shadow: 0 0 12px var(--accent); animation: beam 7s linear infinite; }
+  @keyframes beam { from { transform: translateX(-120%); } to { transform: translateX(440%); } }
+  @keyframes cardin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   body {
     background: var(--bg); background-image: var(--bg-glow); background-attachment: fixed; color: var(--text);
     font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -125,7 +129,7 @@
 
   .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(272px, 1fr)); }
   .card { background: var(--panel); backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: 16px; padding: 15px 17px;
-    box-shadow: var(--shadow); position: relative; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; overflow: hidden; }
+    box-shadow: var(--shadow); position: relative; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; overflow: hidden; animation: cardin .45s ease both; }
   .card::before { content:""; position:absolute; top:9px; left:9px; width:14px; height:14px; border-top:2px solid var(--accent-dim); border-left:2px solid var(--accent-dim); opacity:.55; transition:.15s; }
   .card::after { content:""; position:absolute; bottom:9px; right:9px; width:14px; height:14px; border-bottom:2px solid var(--accent-dim); border-right:2px solid var(--accent-dim); opacity:.55; transition:.15s; }
   .card:hover { border-color: var(--border-lit); box-shadow: var(--shadow), var(--ring); transform: translateY(-2px); }
@@ -224,6 +228,7 @@
 </head>
 <body>
   <canvas id="bg"></canvas>
+  <div class="scanbeam"></div>
   <div class="hudframe"><span></span><span></span><span></span><span></span></div>
   <div id="boot"><div class="bootbar"></div><div class="boottxt">◈ INITIALIZING MARKET.SYS…</div></div>
 
@@ -261,6 +266,7 @@
     <select id="refresh" title="Auto-refresh interval"><option value="30">30s</option><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option></select>
     <select id="view" title="View (V)"><option value="grid">▦ Grid</option><option value="heatmap">▩ Heatmap</option><option value="list">▤ List</option></select>
     <button id="watchBtn" title="Show only starred (W)">★ Watchlist</button>
+    <button id="addBtn" title="Add any coin from CoinGecko">＋ Add</button>
   </div>
 
   <div id="banner" class="banner"></div>
@@ -275,7 +281,7 @@
 
   <footer>
     Auto-refreshes every <span id="ivLabel">60</span>s · next in <span id="countdown">–</span>s ·
-    shortcuts: <kbd>Ctrl</kbd>+<kbd>K</kbd> palette <kbd>/</kbd> search <kbd>P</kbd> portfolio <kbd>C</kbd> compare <kbd>V</kbd> view <kbd>R</kbd> refresh <kbd>T</kbd> theme <kbd>W</kbd> watchlist <kbd>F</kbd> fullscreen <kbd>S</kbd> settings <kbd>Esc</kbd> close.
+    shortcuts: <kbd>Ctrl</kbd>+<kbd>K</kbd> palette <kbd>/</kbd> search <kbd>P</kbd> portfolio <kbd>C</kbd> compare <kbd>V</kbd> view <kbd>R</kbd> refresh <kbd>T</kbd> theme <kbd>W</kbd> watchlist <kbd>F</kbd> fullscreen <kbd>S</kbd> settings <kbd>?</kbd> help <kbd>Esc</kbd> close.
     Data from the free <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>. Saved on this device only.
   </footer>
 
@@ -300,6 +306,8 @@
   let alerts = load_("dash.alerts", {});
   let pfHistory = load_("dash.pfHistory", []);
   let activity = load_("dash.activity", []);
+  let pinnedIds = load_("dash.pinned", []);
+  let pinnedCache = {};
   const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
   const savePrefs = () => save("dash.prefs", prefs);
 
@@ -463,6 +471,33 @@
     $("modal").innerHTML=`<div class="mtop"><div><h2>📡 Activity log</h2><div class="rank">${activity.length} recent events</div></div><button class="close" id="mclose">✕</button></div><div class="alist" style="margin-top:8px;max-height:52vh;overflow:auto">${rows}</div><div class="msec"><button id="clrAct">Clear log</button></div>`;
     $("mclose").onclick=closeModal; $("clrAct").onclick=()=>{ activity=[]; save("dash.activity",activity); renderActivity(); };
   }
+
+  /* ---------- Add coin / Help ---------- */
+  function openAdd() { openId=null; openPF=false; openCmp=false; openSet=false; openConv=false; openAct=false; renderAdd(); $("overlay").classList.add("show"); }
+  function renderAdd(results) {
+    const pinList = pinnedIds.length ? pinnedIds.map((id)=>{ const c=byId[id]; return `<div class="arow"><span>${c?`${c.name} (${c.symbol.toUpperCase()})`:id}</span><button data-unpin="${id}">Remove</button></div>`; }).join("") : `<div class="sub" style="color:var(--muted)">No custom coins pinned yet.</div>`;
+    let res="";
+    if (results) res = results.length ? results.map((r)=>`<div class="arow"><span>${r.thumb?`<img src="${r.thumb}" style="width:18px;height:18px;border-radius:50%;vertical-align:middle;margin-right:6px">`:""}${r.name} <span style="color:var(--muted)">${(r.symbol||"").toUpperCase()}</span>${r.market_cap_rank?` · #${r.market_cap_rank}`:""}</span><button class="primary" data-add="${r.id}" ${pinnedIds.includes(r.id)?"disabled":""}>${pinnedIds.includes(r.id)?"Added":"Add"}</button></div>`).join("") : `<div class="sub" style="color:var(--muted)">No results.</div>`;
+    $("modal").innerHTML=`<div class="mtop"><div><h2>＋ Add coin</h2><div class="rank">Search all of CoinGecko and pin any coin</div></div><button class="close" id="mclose">✕</button></div>
+      <div class="frow" style="margin-top:8px"><input id="addQ" type="text" placeholder="Search e.g. dogecoin, arbitrum…" autocomplete="off"/><button class="primary" id="addGo">Search</button></div>
+      <div class="alist" id="addResults" style="max-height:32vh;overflow:auto">${res}</div>
+      <div class="msec"><h3>Pinned coins</h3><div class="alist">${pinList}</div></div>`;
+    $("mclose").onclick=closeModal;
+    const doSearch=async()=>{ const q=$("addQ").value.trim(); if (!q) return; $("addResults").innerHTML=`<div class="sub" style="color:var(--muted)">Searching…</div>`;
+      try { const r=await fetch(`https://api.coingecko.com/api/v3/search?query=${encodeURIComponent(q)}`,{headers:H(),cache:"no-store"}); if (!r.ok) throw new Error("HTTP "+r.status); const d=await r.json();
+        const box=$("addResults"); if (!box) return; renderAdd((d.coins||[]).slice(0,12)); const qi=$("addQ"); if (qi){ qi.value=q; qi.focus(); } }
+      catch (e) { const box=$("addResults"); if (box) box.innerHTML=`<div class="sub" style="color:var(--down)">Search failed (${e.message}).</div>`; } };
+    $("addGo").onclick=doSearch; $("addQ").onkeydown=(e)=>{ if (e.key==="Enter"){ e.preventDefault(); doSearch(); } };
+    $("addResults").querySelectorAll("[data-add]").forEach((b)=>b.onclick=()=>{ const id=b.dataset.add; if (!pinnedIds.includes(id)) { pinnedIds.push(id); save("dash.pinned",pinnedIds); } b.textContent="Added"; b.disabled=true; failures=0; loadData(); });
+    $("modal").querySelectorAll("[data-unpin]").forEach((b)=>b.onclick=()=>{ pinnedIds=pinnedIds.filter((x)=>x!==b.dataset.unpin); save("dash.pinned",pinnedIds); render(); renderAdd(); });
+  }
+  function openHelp() {
+    openId=null; openPF=false; openCmp=false; openSet=false; openConv=false; openAct=false;
+    const rows=[["Ctrl / Cmd + K","Command palette"],["/","Focus search"],["P","Portfolio"],["C","Compare"],["V","Cycle view (grid / heatmap / list)"],["R","Refresh now"],["T","Cycle theme"],["W","Watchlist only"],["F","Fullscreen"],["S","Settings"],["?","This help"],["Esc","Close"]];
+    $("modal").innerHTML=`<div class="mtop"><div><h2>⌨ Shortcuts</h2><div class="rank">Keyboard reference</div></div><button class="close" id="mclose">✕</button></div>
+      <div class="alist" style="margin-top:8px">${rows.map(([k,d])=>`<div class="arow"><span><kbd>${k}</kbd></span><span style="margin-left:auto;color:var(--muted)">${d}</span></div>`).join("")}</div>`;
+    $("mclose").onclick=closeModal; $("overlay").classList.add("show");
+  }
   function sliceDice(items, x, y, w, h, horizontal) {
     if (!items.length) return;
     if (items.length === 1) { items[0].rect = { x, y, w, h }; return; }
@@ -605,6 +640,8 @@
       {i:"◐",l:"Cycle theme",r:()=>{ prefs.theme=THEMES[(THEMES.indexOf(prefs.theme)+1)%THEMES.length]; savePrefs(); applyTheme(); }},
       {i:"▩",l:"Cycle view (grid / heatmap / list)",r:()=>{ const s=["grid","heatmap","list"]; prefs.view=s[(s.indexOf(prefs.view)+1)%3]; savePrefs(); $("view").value=prefs.view; setView(); }},
       {i:"📡",l:"Open activity log",r:openActivity},
+      {i:"＋",l:"Add a coin",r:openAdd},
+      {i:"?",l:"Keyboard shortcuts",r:openHelp},
       {i:"↻",l:"Refresh now",r:()=>{ failures=0; loadData(); }},
       {i:"★",l:(prefs.watchOnly?"Show all coins":"Show watchlist only"),r:()=>{ prefs.watchOnly=!prefs.watchOnly; savePrefs(); $("watchBtn").classList.toggle("active",prefs.watchOnly); render(); }},
       {i:"⏯",l:(paused?"Resume updates":"Pause updates"),r:()=>$("pauseBtn").click()},
@@ -791,7 +828,12 @@
         fetch(`https://api.coingecko.com/api/v3/global`,{headers:H(),cache:"no-store"}).catch(()=>null) ]);
       if (!mres.ok) throw new Error("HTTP "+mres.status+(mres.status===429?" (rate limited)":""));
       const data=await mres.json(); if (!Array.isArray(data)||!data.length) throw new Error("Empty response");
-      raw=data; byId={}; raw.forEach((c)=>byId[c.id]=c); render(); renderTicker(); if (prefs.view==="heatmap") renderHeatmap(); else if (prefs.view==="list") renderList();
+      let list=data;
+      const missing=pinnedIds.filter((id)=>!list.some((c)=>c.id===id));
+      if (missing.length) { try { const pr=await fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=${cur}&ids=${missing.join(",")}&sparkline=true&price_change_percentage=1h,24h,7d`,{headers:H(),cache:"no-store"});
+        if (pr.ok) { const pd=await pr.json(); if (Array.isArray(pd)) pd.forEach((c)=>{ pinnedCache[c.id]=c; }); } } catch {} }
+      pinnedIds.forEach((id)=>{ if (!list.some((c)=>c.id===id) && pinnedCache[id]) list.push(pinnedCache[id]); });
+      raw=list; byId={}; raw.forEach((c)=>byId[c.id]=c); render(); renderTicker(); if (prefs.view==="heatmap") renderHeatmap(); else if (prefs.view==="list") renderList();
       if (gres&&gres.ok) { try { lastGlobal=(await gres.json()).data; } catch {} }
       renderGlobals(lastGlobal); renderSentiment();
       const p=portfolio(); if (p.any) recordHistory(p.val);
@@ -820,6 +862,7 @@
     $("cmpBtn").onclick=openCompare;
     $("convBtn").onclick=openConverter;
     $("logBtn").onclick=openActivity;
+    $("addBtn").onclick=openAdd;
     $("setBtn").onclick=openSettings;
     $("cmdInput").oninput=(e)=>{ cmdSel=0; renderCmd(e.target.value.trim()); };
     $("cmdInput").onkeydown=(e)=>{ if (e.key==="ArrowDown"){ e.preventDefault(); cmdSel=Math.min(cmdSel+1,_cmdF.length-1); hlCmd(); }
@@ -848,6 +891,7 @@
       else if (e.key.toLowerCase()==="c") openCompare();
       else if (e.key.toLowerCase()==="v") { const s=["grid","heatmap","list"]; prefs.view=s[(s.indexOf(prefs.view)+1)%3]; savePrefs(); $("view").value=prefs.view; setView(); }
       else if (e.key.toLowerCase()==="s") openSettings();
+      else if (e.key==="?") openHelp();
     });
     document.addEventListener("visibilitychange",()=>{ if (!document.hidden && !paused && Date.now()>nextAt){ failures=0; loadData(); } });
   }
