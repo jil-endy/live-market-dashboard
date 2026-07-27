@@ -67,7 +67,7 @@
 
   header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
   h1 { font-family: var(--mono); font-size: 21px; margin: 0; letter-spacing: .04em; font-weight: 800;
-    background: var(--silver); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 12px rgba(var(--accent-rgb),.28)); }
+    background: var(--silver); -webkit-background-clip: text; background-clip: text; color: transparent; animation: titleglow 4.5s ease-in-out infinite; }
   .clock { font-variant-numeric: tabular-nums; letter-spacing: .06em; }
   .hudframe { position: fixed; inset: 9px; pointer-events: none; z-index: 5; }
   .hudframe span { position: absolute; width: 22px; height: 22px; opacity: .3; }
@@ -79,6 +79,18 @@
   .swatches { display: flex; gap: 10px; }
   .sw { width: 28px; height: 28px; border-radius: 8px; background: var(--sc); border: 2px solid transparent; cursor: pointer; box-shadow: 0 0 12px var(--sc); padding: 0; }
   .sw.on { border-color: #fff; }
+  .listview { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); backdrop-filter: blur(8px); box-shadow: var(--shadow); }
+  .ltable { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; }
+  .ltable th { position: sticky; top: 0; text-align: right; color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding: 11px 12px; border-bottom: 1px solid var(--border); background: var(--panel-solid); white-space: nowrap; }
+  .ltable th[data-s] { cursor: pointer; } .ltable th[data-s]:hover { color: var(--text); }
+  .ltable th:nth-child(2) { text-align: left; }
+  .ltable td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  .ltable td.cn { text-align: left; } .ltable td.cn img { width: 22px; height: 22px; border-radius: 50%; vertical-align: middle; margin-right: 8px; }
+  .ltable td.cn .sy { color: var(--muted); font-size: 11px; margin-left: 6px; }
+  .ltable tbody tr { cursor: pointer; } .ltable tbody tr:hover { background: var(--chip); }
+  .ltable svg { vertical-align: middle; }
+  .lstar { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 15px; padding: 0; } .lstar.on { color: #d8dee9; text-shadow: 0 0 8px rgba(216,222,233,.6); }
+  @keyframes titleglow { 0%,100% { filter: drop-shadow(0 0 8px rgba(var(--accent-rgb),.2)); } 50% { filter: drop-shadow(0 0 16px rgba(var(--accent-rgb),.45)); } }
   .sub { color: var(--muted); font-size: 13px; letter-spacing: .02em; }
   .spacer { flex: 1 1 auto; }
   .status { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); font-family: var(--mono);
@@ -223,6 +235,7 @@
     <button id="pfBtn" title="Portfolio (P)">💼 Portfolio</button>
     <button id="cmpBtn" title="Compare coins (C)">⚖ Compare</button>
     <button id="convBtn" title="Converter">⇄</button>
+    <button id="logBtn" title="Activity log">📡</button>
     <button id="pulseBtn" title="Market-pulse alerts on big moves">⚡ Pulse</button>
     <button id="fsBtn" title="Fullscreen focus (F)">⛶</button>
     <button id="soundBtn" title="Alert sound">🔔 Sound</button>
@@ -246,13 +259,14 @@
     <select id="currency" title="Currency"><option value="usd">USD $</option><option value="eur">EUR €</option><option value="gbp">GBP £</option><option value="jpy">JPY ¥</option></select>
     <select id="count" title="How many coins"><option value="12">Top 12</option><option value="25">Top 25</option><option value="50">Top 50</option></select>
     <select id="refresh" title="Auto-refresh interval"><option value="30">30s</option><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option></select>
-    <select id="view" title="View (V)"><option value="grid">▦ Grid</option><option value="heatmap">▩ Heatmap</option></select>
+    <select id="view" title="View (V)"><option value="grid">▦ Grid</option><option value="heatmap">▩ Heatmap</option><option value="list">▤ List</option></select>
     <button id="watchBtn" title="Show only starred (W)">★ Watchlist</button>
   </div>
 
   <div id="banner" class="banner"></div>
   <div id="grid" class="grid"></div>
   <div id="heatmap" class="heatmap" style="display:none"></div>
+  <div id="listview" class="listview" style="display:none"></div>
   <div id="tip"></div>
 
   <div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
@@ -285,10 +299,11 @@
   for (const k in holdings) if (typeof holdings[k] === "number") holdings[k] = { amt: holdings[k], cost: 0 };
   let alerts = load_("dash.alerts", {});
   let pfHistory = load_("dash.pfHistory", []);
+  let activity = load_("dash.activity", []);
   const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
   const savePrefs = () => save("dash.prefs", prefs);
 
-  let search = "", paused = false, openId = null, openPF = false, openCmp = false, openSet = false, openConv = false, cmdOpen = false, cmdSel = 0;
+  let search = "", paused = false, openId = null, openPF = false, openCmp = false, openSet = false, openConv = false, openAct = false, cmdOpen = false, cmdSel = 0;
   let raw = [], byId = {}, cardEls = {}, shown = {}, lastGlobal = null;
   let timer = null, nextAt = 0, failures = 0, audioCtx = null;
 
@@ -323,7 +338,7 @@
   }
   function toast(html) { const t = document.createElement("div"); t.className="toast"; t.innerHTML=html; $("toasts").appendChild(t);
     setTimeout(() => { t.style.transition=".4s"; t.style.opacity=0; setTimeout(()=>t.remove(),400); }, 6000); }
-  function pulseAlert(c, mv) { toast(`⚡ <b>${c.symbol.toUpperCase()}</b> moved <span style="color:${col(mv)}">${mv>=0?"+":""}${mv.toFixed(2)}%</span> since last sync`); beep(); }
+  function pulseAlert(c, mv) { toast(`⚡ <b>${c.symbol.toUpperCase()}</b> moved <span style="color:${col(mv)}">${mv>=0?"+":""}${mv.toFixed(2)}%</span> since last sync`); beep(); logActivity("pulse", `${c.symbol.toUpperCase()} moved ${mv>=0?"+":""}${mv.toFixed(2)}%`); }
 
   function sparkPath(prices, w, h) { const pad=3, min=Math.min(...prices), max=Math.max(...prices), span=(max-min)||1;
     const pts = prices.map((p,i)=>[pad+(i/(prices.length-1))*(w-pad*2), pad+(1-(p-min)/span)*(h-pad*2)]);
@@ -417,10 +432,36 @@
 
   /* ---------- Heatmap (treemap) ---------- */
   function setView() {
-    const hm = prefs.view === "heatmap";
-    $("grid").style.display = hm ? "none" : "";
-    $("heatmap").style.display = hm ? "" : "none";
-    if (hm) renderHeatmap();
+    const v = prefs.view;
+    $("grid").style.display = v==="grid" ? "" : "none";
+    $("heatmap").style.display = v==="heatmap" ? "" : "none";
+    $("listview").style.display = v==="list" ? "" : "none";
+    if (v==="heatmap") renderHeatmap(); else if (v==="list") renderList();
+  }
+  function renderList() {
+    const box=$("listview"); if (!box || box.style.display==="none") return;
+    const list=currentList();
+    if (!list.length) { box.innerHTML=`<div class="empty">${raw.length?"No coins match your filters.":"Loading…"}</div>`; return; }
+    const ar=(k)=>prefs.sort===k?" ▾":"";
+    const head=`<thead><tr><th data-s="market_cap">#</th><th data-s="name">Coin${ar("name")}</th><th data-s="price">Price${ar("price")}</th><th>1h</th><th data-s="change_24h">24h${ar("change_24h")}</th><th data-s="change_7d">7d${ar("change_7d")}</th><th data-s="market_cap">Mkt cap${ar("market_cap")}</th><th>7d</th><th></th></tr></thead>`;
+    const ch=(v)=>`<span style="color:${v==null?"var(--muted)":v>=0?"var(--up)":"var(--down)"}">${pct(v)}</span>`;
+    const rows=list.map((c)=>{ const sp=(c.sparkline_in_7d&&c.sparkline_in_7d.price)||[]; let mini="";
+      if (sp.length>1) { const p=sparkPath(sp,110,26), up7=(c.price_change_percentage_7d_in_currency??0)>=0; mini=`<svg width="110" height="26" viewBox="0 0 110 26" preserveAspectRatio="none"><path d="${p.line}" fill="none" stroke="${up7?"var(--up)":"var(--down)"}" stroke-width="1.5"/></svg>`; }
+      return `<tr data-id="${c.id}"><td>${c.market_cap_rank}</td><td class="cn"><img src="${c.image}"/>${c.name}<span class="sy">${c.symbol.toUpperCase()}</span></td><td>${fmtPrice(c.current_price)}</td><td>${ch(c.price_change_percentage_1h_in_currency)}</td><td>${ch(c.price_change_percentage_24h_in_currency)}</td><td>${ch(c.price_change_percentage_7d_in_currency)}</td><td>${fmtBig(c.market_cap)}</td><td>${mini}</td><td><button class="lstar ${watch.has(c.id)?"on":""}" data-star="${c.id}">★</button></td></tr>`;
+    }).join("");
+    box.innerHTML=`<table class="ltable">${head}<tbody>${rows}</tbody></table>`;
+    box.querySelectorAll("th[data-s]").forEach((th)=>th.onclick=()=>{ prefs.sort=th.dataset.s; savePrefs(); $("sort").value=prefs.sort; renderList(); });
+    box.querySelectorAll("tbody tr").forEach((tr)=>tr.onclick=(e)=>{ if (e.target.closest("[data-star]")) return; openModal(tr.dataset.id); });
+    box.querySelectorAll("[data-star]").forEach((b)=>b.onclick=(e)=>{ e.stopPropagation(); const id=b.dataset.star; watch.has(id)?watch.delete(id):watch.add(id); save("dash.watch",[...watch]); renderList(); render(); });
+  }
+  /* ---------- Activity log ---------- */
+  function logActivity(type, text) { activity.unshift([Date.now(), type, text]); if (activity.length>120) activity=activity.slice(0,120); save("dash.activity", activity); if (openAct) renderActivity(); }
+  function openActivity() { openId=null; openPF=false; openCmp=false; openSet=false; openConv=false; openAct=true; renderActivity(); $("overlay").classList.add("show"); }
+  function renderActivity() {
+    const icon={ alert:"🔔", pulse:"⚡", system:"◈" };
+    const rows=activity.length ? activity.map(([t,ty,tx])=>`<div class="arow"><span>${icon[ty]||"•"} ${tx}</span><span style="margin-left:auto;color:var(--muted);font-size:12px">${new Date(t).toLocaleTimeString()}</span></div>`).join("") : `<div class="sub" style="color:var(--muted)">No activity yet. Fired price alerts and big market moves will appear here.</div>`;
+    $("modal").innerHTML=`<div class="mtop"><div><h2>📡 Activity log</h2><div class="rank">${activity.length} recent events</div></div><button class="close" id="mclose">✕</button></div><div class="alist" style="margin-top:8px;max-height:52vh;overflow:auto">${rows}</div><div class="msec"><button id="clrAct">Clear log</button></div>`;
+    $("mclose").onclick=closeModal; $("clrAct").onclick=()=>{ activity=[]; save("dash.activity",activity); renderActivity(); };
   }
   function sliceDice(items, x, y, w, h, horizontal) {
     if (!items.length) return;
@@ -488,7 +529,7 @@
   }
 
   /* ---------- Settings ---------- */
-  function openSettings() { openId=null; openPF=false; openCmp=false; openConv=false; openSet=true; renderSettings(); $("overlay").classList.add("show"); }
+  function openSettings() { openId=null; openPF=false; openCmp=false; openConv=false; openAct=false; openSet=true; renderSettings(); $("overlay").classList.add("show"); }
   function renderSettings() {
     const cnt={ holdings:Object.keys(holdings).length, alerts:Object.values(alerts).reduce((s,a)=>s+a.length,0), watch:watch.size, history:pfHistory.length };
     $("modal").innerHTML=`<div class="mtop"><div><h2>⚙ Settings</h2><div class="rank">MARKET.SYS configuration</div></div><button class="close" id="mclose">✕</button></div>
@@ -524,7 +565,7 @@
   }
 
   /* ---------- Converter ---------- */
-  function openConverter() { openId=null; openPF=false; openCmp=false; openSet=false; openConv=true; renderConverter(); $("overlay").classList.add("show"); }
+  function openConverter() { openId=null; openPF=false; openCmp=false; openSet=false; openAct=false; openConv=true; renderConverter(); $("overlay").classList.add("show"); }
   function convOptions(sel) {
     let o=`<option value="__fiat__" ${sel==="__fiat__"?"selected":""}>${prefs.currency.toUpperCase()} (${sym()})</option>`;
     o+=raw.map((c)=>`<option value="${c.id}" ${sel===c.id?"selected":""}>${c.symbol.toUpperCase()} · ${c.name}</option>`).join(""); return o;
@@ -562,7 +603,8 @@
       {i:"⇄",l:"Open Converter",r:openConverter},
       {i:"⚙",l:"Open Settings",r:openSettings},
       {i:"◐",l:"Cycle theme",r:()=>{ prefs.theme=THEMES[(THEMES.indexOf(prefs.theme)+1)%THEMES.length]; savePrefs(); applyTheme(); }},
-      {i:"▩",l:(prefs.view==="heatmap"?"Switch to Grid view":"Switch to Heatmap view"),r:()=>{ prefs.view=prefs.view==="heatmap"?"grid":"heatmap"; savePrefs(); $("view").value=prefs.view; setView(); }},
+      {i:"▩",l:"Cycle view (grid / heatmap / list)",r:()=>{ const s=["grid","heatmap","list"]; prefs.view=s[(s.indexOf(prefs.view)+1)%3]; savePrefs(); $("view").value=prefs.view; setView(); }},
+      {i:"📡",l:"Open activity log",r:openActivity},
       {i:"↻",l:"Refresh now",r:()=>{ failures=0; loadData(); }},
       {i:"★",l:(prefs.watchOnly?"Show all coins":"Show watchlist only"),r:()=>{ prefs.watchOnly=!prefs.watchOnly; savePrefs(); $("watchBtn").classList.toggle("active",prefs.watchOnly); render(); }},
       {i:"⏯",l:(paused?"Resume updates":"Pause updates"),r:()=>$("pauseBtn").click()},
@@ -585,8 +627,8 @@
   function runCmd(idx) { const it=_cmdF[idx]; if (!it) return; closePalette(); it.r(); }
 
   /* ---------- Coin modal ---------- */
-  function openModal(id) { openPF=false; openCmp=false; openSet=false; openConv=false; openId=id; renderModal(); $("overlay").classList.add("show"); }
-  function closeModal() { openId=null; openPF=false; openCmp=false; openSet=false; openConv=false; $("overlay").classList.remove("show"); }
+  function openModal(id) { openPF=false; openCmp=false; openSet=false; openConv=false; openAct=false; openId=id; renderModal(); $("overlay").classList.add("show"); }
+  function closeModal() { openId=null; openPF=false; openCmp=false; openSet=false; openConv=false; openAct=false; $("overlay").classList.remove("show"); }
   function renderModal() {
     if (!openId) return; const c=byId[openId]; if (!c) return;
     const h=holdings[c.id]||{}; const amt=h.amt||"", cost=h.cost||"";
@@ -657,7 +699,7 @@
   }
 
   /* ---------- Portfolio dashboard ---------- */
-  function openPortfolio() { openId=null; openCmp=false; openSet=false; openConv=false; openPF=true; renderPortfolio(); $("overlay").classList.add("show"); }
+  function openPortfolio() { openId=null; openCmp=false; openSet=false; openConv=false; openAct=false; openPF=true; renderPortfolio(); $("overlay").classList.add("show"); }
   function donut(items, total) {
     const r=48, cx=64, cy=64, C=2*Math.PI*r; let off=0;
     const segs=items.map((it,i)=>{ const frac=(it.val/total)||0, len=frac*C;
@@ -705,7 +747,7 @@
   }
 
   /* ---------- Compare (multi-coin) ---------- */
-  function openCompare() { openId=null; openPF=false; openSet=false; openConv=false; openCmp=true; renderCompare(); $("overlay").classList.add("show"); }
+  function openCompare() { openId=null; openPF=false; openSet=false; openConv=false; openAct=false; openCmp=true; renderCompare(); $("overlay").classList.add("show"); }
   function renderCompare() {
     let list = raw.filter((c)=>watch.has(c.id));
     const usingWatch = list.length>0;
@@ -730,7 +772,7 @@
   function checkAlerts() { let fired=false;
     for (const id in alerts) { const c=byId[id]; if (!c) continue; const keep=[];
       for (const a of alerts[id]) { const hit=a.dir==="above"?c.current_price>=a.price:c.current_price<=a.price;
-        if (hit) { fired=true; toast(`<b>${c.name}</b> is ${a.dir} ${fmtPrice(a.price)}<br>Now ${fmtPrice(c.current_price)}`);
+        if (hit) { fired=true; toast(`<b>${c.name}</b> is ${a.dir} ${fmtPrice(a.price)}<br>Now ${fmtPrice(c.current_price)}`); logActivity("alert", `${c.name} ${a.dir} ${fmtPrice(a.price)} — now ${fmtPrice(c.current_price)}`);
           if ("Notification" in window && Notification.permission==="granted") try { new Notification(`${c.name} ${a.dir} ${fmtPrice(a.price)}`, { body:"Now "+fmtPrice(c.current_price) }); } catch {} } else keep.push(a); }
       if (keep.length) alerts[id]=keep; else delete alerts[id]; }
     if (fired) { beep(); save("dash.alerts",alerts); render(); if (openId) renderModal(); }
@@ -749,7 +791,7 @@
         fetch(`https://api.coingecko.com/api/v3/global`,{headers:H(),cache:"no-store"}).catch(()=>null) ]);
       if (!mres.ok) throw new Error("HTTP "+mres.status+(mres.status===429?" (rate limited)":""));
       const data=await mres.json(); if (!Array.isArray(data)||!data.length) throw new Error("Empty response");
-      raw=data; byId={}; raw.forEach((c)=>byId[c.id]=c); render(); renderTicker(); if (prefs.view==="heatmap") renderHeatmap();
+      raw=data; byId={}; raw.forEach((c)=>byId[c.id]=c); render(); renderTicker(); if (prefs.view==="heatmap") renderHeatmap(); else if (prefs.view==="list") renderList();
       if (gres&&gres.ok) { try { lastGlobal=(await gres.json()).data; } catch {} }
       renderGlobals(lastGlobal); renderSentiment();
       const p=portfolio(); if (p.any) recordHistory(p.val);
@@ -777,6 +819,7 @@
     $("fsBtn").onclick=()=>toggleFs();
     $("cmpBtn").onclick=openCompare;
     $("convBtn").onclick=openConverter;
+    $("logBtn").onclick=openActivity;
     $("setBtn").onclick=openSettings;
     $("cmdInput").oninput=(e)=>{ cmdSel=0; renderCmd(e.target.value.trim()); };
     $("cmdInput").onkeydown=(e)=>{ if (e.key==="ArrowDown"){ e.preventDefault(); cmdSel=Math.min(cmdSel+1,_cmdF.length-1); hlCmd(); }
@@ -803,7 +846,7 @@
       else if (e.key.toLowerCase()==="w") { prefs.watchOnly=!prefs.watchOnly; savePrefs(); sw(); render(); }
       else if (e.key.toLowerCase()==="f") toggleFs();
       else if (e.key.toLowerCase()==="c") openCompare();
-      else if (e.key.toLowerCase()==="v") { prefs.view=prefs.view==="heatmap"?"grid":"heatmap"; savePrefs(); $("view").value=prefs.view; setView(); }
+      else if (e.key.toLowerCase()==="v") { const s=["grid","heatmap","list"]; prefs.view=s[(s.indexOf(prefs.view)+1)%3]; savePrefs(); $("view").value=prefs.view; setView(); }
       else if (e.key.toLowerCase()==="s") openSettings();
     });
     document.addEventListener("visibilitychange",()=>{ if (!document.hidden && !paused && Date.now()>nextAt){ failures=0; loadData(); } });
