@@ -46,6 +46,7 @@
 
   * { box-sizing: border-box; }
   html, body { margin: 0; }
+  #bg { position: fixed; inset: 0; z-index: -3; pointer-events: none; }
   body {
     background: var(--bg); background-image: var(--bg-glow); background-attachment: fixed; color: var(--text);
     font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -199,6 +200,7 @@
 </style>
 </head>
 <body>
+  <canvas id="bg"></canvas>
   <div id="boot"><div class="bootbar"></div><div class="boottxt">◈ INITIALIZING MARKET.SYS…</div></div>
 
   <header>
@@ -207,6 +209,7 @@
     <span class="status"><span id="dot" class="dot"></span><span id="statusText">Booting…</span></span>
     <button id="pfBtn" title="Portfolio (P)">💼 Portfolio</button>
     <button id="cmpBtn" title="Compare coins (C)">⚖ Compare</button>
+    <button id="convBtn" title="Converter">⇄</button>
     <button id="pulseBtn" title="Market-pulse alerts on big moves">⚡ Pulse</button>
     <button id="fsBtn" title="Fullscreen focus (F)">⛶</button>
     <button id="soundBtn" title="Alert sound">🔔 Sound</button>
@@ -270,7 +273,7 @@
   const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
   const savePrefs = () => save("dash.prefs", prefs);
 
-  let search = "", paused = false, openId = null, openPF = false, openCmp = false, openSet = false, cmdOpen = false, cmdSel = 0;
+  let search = "", paused = false, openId = null, openPF = false, openCmp = false, openSet = false, openConv = false, cmdOpen = false, cmdSel = 0;
   let raw = [], byId = {}, cardEls = {}, shown = {}, lastGlobal = null;
   let timer = null, nextAt = 0, failures = 0, audioCtx = null;
 
@@ -289,6 +292,18 @@
     g.gain.setValueAtTime(0.001, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime+0.02); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+0.4);
     o.start(); o.stop(audioCtx.currentTime+0.4); } catch {} }
   function toggleFs() { try { if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); } catch {} }
+  function initParticles() {
+    const cv=$("bg"); if (!cv) return; const ctx=cv.getContext("2d"); let w,h,nodes=[];
+    const rgb=()=>prefs.theme==="silver"?"90,100,115":"127,208,255";
+    function resize(){ w=cv.width=innerWidth; h=cv.height=innerHeight; const target=Math.min(90, Math.round(w*h/22000)); nodes=[];
+      for (let i=0;i<target;i++) nodes.push({ x:Math.random()*w, y:Math.random()*h, vx:(Math.random()-.5)*0.25, vy:(Math.random()-.5)*0.25 }); }
+    function frame(){ requestAnimationFrame(frame); if (document.hidden||!w) return; ctx.clearRect(0,0,w,h); const c=rgb();
+      for (const n of nodes){ n.x+=n.vx; n.y+=n.vy; if (n.x<0||n.x>w) n.vx*=-1; if (n.y<0||n.y>h) n.vy*=-1; }
+      for (let i=0;i<nodes.length;i++){ const a=nodes[i]; ctx.beginPath(); ctx.arc(a.x,a.y,1.4,0,7); ctx.fillStyle=`rgba(${c},0.55)`; ctx.fill();
+        for (let j=i+1;j<nodes.length;j++){ const b=nodes[j], dx=a.x-b.x, dy=a.y-b.y, d2=dx*dx+dy*dy;
+          if (d2<14000){ ctx.strokeStyle=`rgba(${c},${((1-d2/14000)*0.22).toFixed(3)})`; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); } } } }
+    window.addEventListener("resize", resize); resize(); frame(); window._particles=true;
+  }
   function toast(html) { const t = document.createElement("div"); t.className="toast"; t.innerHTML=html; $("toasts").appendChild(t);
     setTimeout(() => { t.style.transition=".4s"; t.style.opacity=0; setTimeout(()=>t.remove(),400); }, 6000); }
   function pulseAlert(c, mv) { toast(`⚡ <b>${c.symbol.toUpperCase()}</b> moved <span style="color:${col(mv)}">${mv>=0?"+":""}${mv.toFixed(2)}%</span> since last sync`); beep(); }
@@ -455,7 +470,7 @@
   }
 
   /* ---------- Settings ---------- */
-  function openSettings() { openId=null; openPF=false; openCmp=false; openSet=true; renderSettings(); $("overlay").classList.add("show"); }
+  function openSettings() { openId=null; openPF=false; openCmp=false; openConv=false; openSet=true; renderSettings(); $("overlay").classList.add("show"); }
   function renderSettings() {
     const cnt={ holdings:Object.keys(holdings).length, alerts:Object.values(alerts).reduce((s,a)=>s+a.length,0), watch:watch.size, history:pfHistory.length };
     $("modal").innerHTML=`<div class="mtop"><div><h2>⚙ Settings</h2><div class="rank">MARKET.SYS configuration</div></div><button class="close" id="mclose">✕</button></div>
@@ -487,12 +502,43 @@
     inp.click();
   }
 
+  /* ---------- Converter ---------- */
+  function openConverter() { openId=null; openPF=false; openCmp=false; openSet=false; openConv=true; renderConverter(); $("overlay").classList.add("show"); }
+  function convOptions(sel) {
+    let o=`<option value="__fiat__" ${sel==="__fiat__"?"selected":""}>${prefs.currency.toUpperCase()} (${sym()})</option>`;
+    o+=raw.map((c)=>`<option value="${c.id}" ${sel===c.id?"selected":""}>${c.symbol.toUpperCase()} · ${c.name}</option>`).join(""); return o;
+  }
+  function uv(sel) { if (sel==="__fiat__") return 1; const c=byId[sel]; return c?c.current_price:null; }
+  function convName(sel) { if (sel==="__fiat__") return prefs.currency.toUpperCase(); const c=byId[sel]; return c?c.symbol.toUpperCase():""; }
+  const convFmt = (n) => n>=1000 ? n.toLocaleString("en-US",{maximumFractionDigits:2}) : n.toLocaleString("en-US",{maximumFractionDigits:8});
+  function convCompute() {
+    const A=$("convAmt"), F=$("convFrom"), T=$("convTo"); if (!A||!F||!T) return;
+    const amt=parseFloat(A.value), uf=uv(F.value), ut=uv(T.value);
+    if (!(amt>=0)||uf==null||ut==null||!ut) { $("convResult").textContent="—"; $("convRate").textContent=""; return; }
+    $("convResult").textContent=`${convFmt(amt*uf/ut)} ${convName(T.value)}`;
+    $("convRate").textContent=`1 ${convName(F.value)} = ${convFmt(uf/ut)} ${convName(T.value)}`;
+  }
+  function renderConverter() {
+    const first=raw[0]?raw[0].id:"__fiat__";
+    $("modal").innerHTML=`<div class="mtop"><div><h2>⇄ Converter</h2><div class="rank">Live cross-rates from current prices</div></div><button class="close" id="mclose">✕</button></div>
+      <div class="frow" style="margin-top:10px"><input id="convAmt" type="number" step="any" min="0" value="1" style="flex:1 1 90px"/>
+        <select id="convFrom" style="flex:1 1 150px">${convOptions(first)}</select><span style="opacity:.6;font-size:18px">→</span>
+        <select id="convTo" style="flex:1 1 150px">${convOptions("__fiat__")}</select></div>
+      <div class="mprice" id="convResult" style="margin-top:16px">—</div>
+      <div class="sub" id="convRate" style="color:var(--muted)"></div>
+      <div class="sub" style="color:var(--muted);margin-top:12px">${raw.length?"":"Waiting for live prices — coins appear once data loads."}</div>`;
+    $("mclose").onclick=closeModal;
+    ["convAmt","convFrom","convTo"].forEach((id)=>{ $(id).oninput=convCompute; $(id).onchange=convCompute; });
+    convCompute();
+  }
+
   /* ---------- Command palette ---------- */
   let _cmdAll=[], _cmdF=[];
   function buildCommands() {
     const A=[
       {i:"💼",l:"Open Portfolio",r:openPortfolio},
       {i:"⚖",l:"Compare coins",r:openCompare},
+      {i:"⇄",l:"Open Converter",r:openConverter},
       {i:"⚙",l:"Open Settings",r:openSettings},
       {i:"◐",l:"Cycle theme",r:()=>{ prefs.theme=THEMES[(THEMES.indexOf(prefs.theme)+1)%THEMES.length]; savePrefs(); applyTheme(); }},
       {i:"▩",l:(prefs.view==="heatmap"?"Switch to Grid view":"Switch to Heatmap view"),r:()=>{ prefs.view=prefs.view==="heatmap"?"grid":"heatmap"; savePrefs(); $("view").value=prefs.view; setView(); }},
@@ -518,8 +564,8 @@
   function runCmd(idx) { const it=_cmdF[idx]; if (!it) return; closePalette(); it.r(); }
 
   /* ---------- Coin modal ---------- */
-  function openModal(id) { openPF=false; openCmp=false; openSet=false; openId=id; renderModal(); $("overlay").classList.add("show"); }
-  function closeModal() { openId=null; openPF=false; openCmp=false; openSet=false; $("overlay").classList.remove("show"); }
+  function openModal(id) { openPF=false; openCmp=false; openSet=false; openConv=false; openId=id; renderModal(); $("overlay").classList.add("show"); }
+  function closeModal() { openId=null; openPF=false; openCmp=false; openSet=false; openConv=false; $("overlay").classList.remove("show"); }
   function renderModal() {
     if (!openId) return; const c=byId[openId]; if (!c) return;
     const h=holdings[c.id]||{}; const amt=h.amt||"", cost=h.cost||"";
@@ -590,7 +636,7 @@
   }
 
   /* ---------- Portfolio dashboard ---------- */
-  function openPortfolio() { openId=null; openCmp=false; openSet=false; openPF=true; renderPortfolio(); $("overlay").classList.add("show"); }
+  function openPortfolio() { openId=null; openCmp=false; openSet=false; openConv=false; openPF=true; renderPortfolio(); $("overlay").classList.add("show"); }
   function donut(items, total) {
     const r=48, cx=64, cy=64, C=2*Math.PI*r; let off=0;
     const segs=items.map((it,i)=>{ const frac=(it.val/total)||0, len=frac*C;
@@ -638,7 +684,7 @@
   }
 
   /* ---------- Compare (multi-coin) ---------- */
-  function openCompare() { openId=null; openPF=false; openSet=false; openCmp=true; renderCompare(); $("overlay").classList.add("show"); }
+  function openCompare() { openId=null; openPF=false; openSet=false; openConv=false; openCmp=true; renderCompare(); $("overlay").classList.add("show"); }
   function renderCompare() {
     let list = raw.filter((c)=>watch.has(c.id));
     const usingWatch = list.length>0;
@@ -686,7 +732,7 @@
       if (gres&&gres.ok) { try { lastGlobal=(await gres.json()).data; } catch {} }
       renderGlobals(lastGlobal); renderSentiment();
       const p=portfolio(); if (p.any) recordHistory(p.val);
-      checkAlerts(); if (openId) renderModal(); if (openPF) renderPortfolio(); if (openCmp) renderCompare();
+      checkAlerts(); if (openId) renderModal(); if (openPF) renderPortfolio(); if (openCmp) renderCompare(); if (openConv) convCompute();
       failures=0; banner.style.display="none"; setStatus("live","Live · "+new Date().toLocaleTimeString()+" · "+Math.round(performance.now()-t0)+"ms");
       const bt=$("boot"); if (bt) { bt.classList.add("hide"); setTimeout(()=>bt.remove(),600); }
     } catch (err) { failures++; setStatus("err","Sync failed — retrying"); banner.style.display="block";
@@ -708,6 +754,7 @@
     const pb2=$("pulseBtn"); const ps=()=>pb2.classList.toggle("active",prefs.pulse); pb2.onclick=()=>{ prefs.pulse=!prefs.pulse; savePrefs(); ps(); }; ps();
     $("fsBtn").onclick=()=>toggleFs();
     $("cmpBtn").onclick=openCompare;
+    $("convBtn").onclick=openConverter;
     $("setBtn").onclick=openSettings;
     $("cmdInput").oninput=(e)=>{ cmdSel=0; renderCmd(e.target.value.trim()); };
     $("cmdInput").onkeydown=(e)=>{ if (e.key==="ArrowDown"){ e.preventDefault(); cmdSel=Math.min(cmdSel+1,_cmdF.length-1); hlCmd(); }
@@ -740,7 +787,7 @@
     document.addEventListener("visibilitychange",()=>{ if (!document.hidden && !paused && Date.now()>nextAt){ failures=0; loadData(); } });
   }
 
-  applyTheme(); initControls(); setView(); render(); loadData();
+  applyTheme(); initParticles(); initControls(); setView(); render(); loadData();
   setTimeout(()=>{ const b=$("boot"); if (b){ b.classList.add("hide"); setTimeout(()=>b.remove(),600); } }, 3000);
 })();
 </script>
