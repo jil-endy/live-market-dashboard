@@ -767,11 +767,34 @@
         <div class="msec"><h3>Holdings</h3><table class="htable"><thead><tr><th>Asset</th><th>Amount</th><th>Price</th><th>Value</th><th>24h</th><th>P&L</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
     }
     $("modal").innerHTML=`<div class="mtop"><div><h2>💼 Portfolio</h2><div class="rank">${p.any?fmtBig(p.val)+" · "+`<span style="color:${col(p.pnl||p.chg)}">${p.pnlPct!=null?(p.pnlPct>=0?"+":"")+p.pnlPct.toFixed(1)+"% P&L":pct(p.chg)+" today"}</span>`:"No holdings yet"}</div></div><button class="close" id="mclose">✕</button></div>${body}
-      <div class="msec"><div class="frow"><button class="primary" id="csvBtn" ${p.any?"":"disabled"}>⬇ Export CSV</button><button id="clearHist">Clear history</button></div></div>`;
+      <div class="msec"><div class="frow"><button class="primary" id="csvBtn" ${p.any?"":"disabled"}>⬇ Export CSV</button><button id="impCsv">⬆ Import CSV</button><button id="clearHist">Clear history</button></div>
+        <div class="sub" style="color:var(--muted);margin-top:8px">Import a CSV with <b>Symbol</b> and <b>Amount</b> columns (optional <b>Avg cost</b>) to bulk-set holdings.</div></div>`;
     $("mclose").onclick=closeModal;
     $("modal").querySelectorAll("[data-rm]").forEach((b)=>b.onclick=()=>{ delete holdings[b.dataset.rm]; save("dash.holdings",holdings); render(); renderGlobals(lastGlobal); renderPortfolio(); });
     $("clearHist").onclick=()=>{ pfHistory=[]; save("dash.pfHistory",pfHistory); renderPortfolio(); };
     const cb=$("csvBtn"); if (cb) cb.onclick=exportCSV;
+    $("impCsv").onclick=importHoldingsCSV;
+  }
+  function applyHoldingsCSV(text) {
+    const lines=String(text).split(/\r?\n/).filter((l)=>l.trim()); if (!lines.length) throw new Error("empty file");
+    const head=lines[0].split(",").map((h)=>h.trim().toLowerCase().replace(/"/g,""));
+    const si=head.findIndex((h)=>h.startsWith("symbol")), ai=head.findIndex((h)=>h.startsWith("amount")), ci=head.findIndex((h)=>h.includes("avg cost")||h.startsWith("cost"));
+    if (si<0||ai<0) throw new Error("need Symbol and Amount columns");
+    const symMap={}; raw.forEach((c)=>symMap[c.symbol.toUpperCase()]=c.id);
+    let n=0; const miss=[];
+    for (let i=1;i<lines.length;i++){ const cols=lines[i].split(",").map((x)=>x.replace(/^"|"$/g,"").trim()); const sym=(cols[si]||"").toUpperCase(), amt=parseFloat(cols[ai]);
+      if (!sym||!(amt>0)) continue; const id=symMap[sym]; if (!id){ miss.push(sym); continue; }
+      const cost=ci>=0?parseFloat(cols[ci])||0:0; holdings[id]={ amt, cost:cost>0?cost:0 }; n++; }
+    save("dash.holdings",holdings); render(); renderGlobals(lastGlobal); if (openPF) renderPortfolio();
+    return { n, miss };
+  }
+  function importHoldingsCSV() {
+    const inp=document.createElement("input"); inp.type="file"; inp.accept=".csv,text/csv";
+    inp.onchange=()=>{ const f=inp.files[0]; if (!f) return; const rd=new FileReader();
+      rd.onload=()=>{ try { const { n, miss }=applyHoldingsCSV(rd.result);
+        toast(`Imported <b>${n}</b> holding${n===1?"":"s"}${miss.length?` · skipped ${miss.length} unknown (${miss.slice(0,4).join(", ")}${miss.length>4?"…":""})`:""}`);
+      } catch (e) { toast("Import failed: "+e.message); } }; rd.readAsText(f); };
+    inp.click();
   }
   function exportCSV() {
     const p=portfolio(); if (!p.any) return; const CU=prefs.currency.toUpperCase();
